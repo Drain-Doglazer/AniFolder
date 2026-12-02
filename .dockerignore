@@ -1,0 +1,10 @@
+# Контекст сборки web-образа (nginx/Dockerfile) — корень репозитория.
+.git
+**/node_modules
+**/dist
+**/__pycache__
+**/.pytest_cache
+**/.env
+ml/artifacts
+docs
+*.md

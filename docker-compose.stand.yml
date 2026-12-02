@@ -1,0 +1,52 @@
+# Полный стенд поверх dev-инфраструктуры: backend + ml + web (nginx со
+# статикой фронтенда). Запуск из корня репозитория:
+#
+#   docker compose -f docker-compose.dev.yml -f docker-compose.ml.yml \
+#       -f docker-compose.stand.yml up -d --build
+#
+# Точка входа — nginx на http://localhost:8080 (SPA + прокси /api на backend).
+# PostgreSQL/Redis — из docker-compose.dev.yml, ml — из docker-compose.ml.yml.
+services:
+  postgres:
+    # На машине разработчика 5432 часто занят системным PostgreSQL —
+    # стенд публикует свой на 5433 (!override заменяет порт из dev-файла).
+    ports: !override
+      - "5433:5432"
+
+  migrate:
+    build: ./backend
+    command: alembic upgrade head
+    environment:
+      DATABASE_URL: postgresql+asyncpg://anifolder:anifolder@postgres:5432/anifolder
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  backend:
+    build: ./backend
+    environment:
+      DATABASE_URL: postgresql+asyncpg://anifolder:anifolder@postgres:5432/anifolder
+      REDIS_URL: redis://redis:6379/0
+      # Секрет только для локального стенда; на общем стенде — свой JWT_SECRET.
+      JWT_SECRET: stand-only-secret-0123456789abcdef-not-for-production
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_started
+      migrate:
+        condition: service_completed_successfully
+    # Наружу не публикуется: единственный вход — nginx.
+    expose:
+      - "8000"
+
+  web:
+    build:
+      context: .
+      dockerfile: nginx/Dockerfile
+    depends_on:
+      backend:
+        condition: service_started
+    ports:
+      - "8080:80"
