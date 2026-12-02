@@ -2,7 +2,6 @@
 
 from datetime import date, datetime, timedelta, timezone
 
-import pytest
 from sqlalchemy import select
 
 from app.models.anime import Anime
@@ -226,7 +225,7 @@ async def test_list_topics_sorted_by_last_comment(api: ApiTestContext) -> None:
 
     old = await api.client.post("/api/v1/topics",
                                 json={"title": "Старая тема", "body": "..."}, headers=_auth(token))
-    fresh = await api.client.post(
+    await api.client.post(
         "/api/v1/topics", json={"title": "Свежая тема", "body": "...", "anime_id": anime.id},
         headers=_auth(token),
     )

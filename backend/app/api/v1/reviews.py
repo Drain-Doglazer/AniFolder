@@ -9,7 +9,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.deps import get_current_user
 from app.db.session import get_session
 from app.models.user import User
-from app.schemas.community import ReviewCreate, ReviewListResponse, ReviewPatch, ReviewResponse
+from app.schemas.community import (
+    ReviewCreate,
+    ReviewListResponse,
+    ReviewPatch,
+    ReviewResponse,
+)
 from app.services import review_service
 
 router = APIRouter(tags=["reviews"])
