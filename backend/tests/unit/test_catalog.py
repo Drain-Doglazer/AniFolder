@@ -66,7 +66,7 @@ async def test_genres(api: ApiTestContext) -> None:
 
 
 async def test_anime_list_pagination(api: ApiTestContext) -> None:
-    _, titles = await _seed_catalog(api)
+    _, _titles = await _seed_catalog(api)
     response = await api.client.get(ANIME_URL, params={"page": 2, "limit": 2, "sort": "title"})
     assert response.status_code == 200
     data = response.json()
@@ -88,7 +88,7 @@ async def test_anime_list_limit_validation(api: ApiTestContext) -> None:
 
 
 async def test_anime_list_filters(api: ApiTestContext) -> None:
-    action, titles = await _seed_catalog(api)
+    action, _titles = await _seed_catalog(api)
 
     response = await api.client.get(ANIME_URL, params={"status": "released", "sort": "title"})
     assert response.status_code == 200

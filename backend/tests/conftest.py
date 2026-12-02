@@ -35,7 +35,7 @@ from app.core.config import settings  # noqa: E402
 from app.db.session import get_session  # noqa: E402
 from app.main import create_app  # noqa: E402
 from app.models.user import User  # noqa: E402
-from tests.api_context import ApiTestContext
+from tests.api_context import ApiTestContext  # noqa: E402
 
 TEST_DATABASE_NAME = "anifolder_test"
 # DROP ... WITH (FORCE) по умолчанию разрешён только на локальном сервере;

@@ -80,8 +80,8 @@ async def test_compatibility_below_threshold(api: ApiTestContext) -> None:
 
 async def test_compatibility_perfect_match_and_mismatch(api: ApiTestContext) -> None:
     me = await _register(api, "viewer")
-    twin = await _register(api, "twin")
-    foe = await _register(api, "foe")
+    await _register(api, "twin")
+    await _register(api, "foe")
     anime = await _seed_anime(api, 5)  # ровно порог: 5 общих — значение считается
 
     # twin: те же оценки — корреляция +1 (линейная зависимость y = x)

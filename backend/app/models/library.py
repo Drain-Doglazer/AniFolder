@@ -4,15 +4,32 @@ from datetime import datetime
 from typing import Any
 
 from sqlalchemy import (
-    BigInteger, CheckConstraint, DateTime, ForeignKey, Identity, Index, Integer, REAL, SmallInteger, String,
-    Text, UniqueConstraint, func, text,
+    REAL,
+    BigInteger,
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    Identity,
+    Index,
+    Integer,
+    SmallInteger,
+    String,
+    Text,
+    UniqueConstraint,
+    func,
+    text,
 )
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
 from app.models.anime import Anime
-from app.models.enums import ActivityType, ListStatus, activity_type_type, list_status_type
+from app.models.enums import (
+    ActivityType,
+    ListStatus,
+    activity_type_type,
+    list_status_type,
+)
 
 
 class UserAnime(Base):

@@ -22,9 +22,7 @@ PARTITION_RE = re.compile(r"^(user_activity|comments)_(p\d{4}(_\d{2})?|default)$
 
 
 def include_object(obj, name, type_, reflected, compare_to):
-    if type_ == "table" and name and PARTITION_RE.match(name):
-        return False
-    return True
+    return not (type_ == "table" and name and PARTITION_RE.match(name))
 
 
 def run_migrations_offline() -> None:
