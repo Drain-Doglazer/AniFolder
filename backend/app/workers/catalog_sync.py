@@ -255,9 +255,10 @@ async def run(full: bool = False, max_pages: int | None = None) -> int:
         logger.info("Полный импорт каталога из AniList")
     else:
         # Серверного фильтра updatedAt больше нет: идём от свежих и останавливаемся
-        # на первой странице, где updatedAt <= курсора (upsert идемпотентен).
+        # на первой странице, где updatedAt строго старше курсора; записи, равные
+        # ему, дочитываем целиком (upsert идемпотентен, перечитка безопасна).
         sort = ["UPDATED_AT_DESC"]
-        logger.info("Инкрементальный импорт: свежие правки до updatedAt <= %s", cursor)
+        logger.info("Инкрементальный импорт: правки с updatedAt >= %s", cursor)
 
     client = AniListClient()
     total = 0
@@ -286,9 +287,11 @@ async def run(full: bool = False, max_pages: int | None = None) -> int:
             if page % 10 == 0 or applied < PER_PAGE:
                 logger.info("Обработано страниц: %s, тайтлов: %s", page, total)
 
-            # Инкремент: страница с UPDATED_AT_DESC отсортирована по убыванию —
-            # если её минимум уже не свежее курсора, дальше идти нечего.
-            if cursor is not None and min(m.get("updatedAt") or 0 for m in medias) <= cursor:
+            # Инкремент: страница с UPDATED_AT_DESC отсортирована по убыванию.
+            # Стоп — только на строго более старой странице: корзину updatedAt,
+            # равную курсору, дочитываем до конца, иначе поздние правки той же
+            # секунды на следующих страницах пропускались бы навсегда.
+            if cursor is not None and min(m.get("updatedAt") or 0 for m in medias) < cursor:
                 completed = True
                 break
             if not data.get("pageInfo", {}).get("hasNextPage"):

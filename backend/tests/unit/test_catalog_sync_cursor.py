@@ -140,12 +140,12 @@ async def test_incremental_run_uses_updated_desc_sort(fakes) -> None:
 
 
 async def test_incremental_run_stops_at_cursor_page(fakes) -> None:
-    """Инкремент обрывается на странице, где минимальный updatedAt <= курсора:
-    страницы дальше не запрашиваются, курсор повышается до максимума пройденного."""
+    """Инкремент обрывается на странице, где минимальный updatedAt строго старше
+    курсора: страницы дальше не запрашиваются, курсор повышается до максимума."""
     state, client = fakes
     client.pages = {
         1: _payload(300, has_next=True, media_id=1),
-        2: _payload(50, has_next=True, media_id=2),  # 50 <= курсора 100
+        2: _payload(50, has_next=True, media_id=2),  # 50 < курсора 100
         3: _payload(10, has_next=False, media_id=3),  # не должна запрашиваться
     }
 
@@ -153,4 +153,32 @@ async def test_incremental_run_stops_at_cursor_page(fakes) -> None:
 
     assert total == 2
     assert [call[0] for call in state["calls"]] == [1, 2]
+    assert state["saved"] == [300]
+
+
+async def test_incremental_run_consumes_pages_equal_to_cursor(fakes) -> None:
+    """Корзина тайтлов с updatedAt, равным курсору, дочитывается целиком:
+    поздние правки той же секунды на следующих страницах не должны теряться
+    (сценарий из docs/db-catalog-sync-validation-2026-12-01)."""
+    state, client = fakes
+    client.pages = {
+        1: {
+            "data": {
+                "Page": {
+                    "media": [
+                        {"id": 1, "updatedAt": 300},
+                        {"id": 2, "updatedAt": 100},  # равен курсору
+                    ],
+                    "pageInfo": {"hasNextPage": True},
+                }
+            }
+        },
+        2: _payload(100, has_next=True, media_id=3),  # та же секунда — читаем дальше
+        3: _payload(50, has_next=False, media_id=4),  # 50 < 100 — здесь стоп
+    }
+
+    total = await worker.run()
+
+    assert total == 4
+    assert [call[0] for call in state["calls"]] == [1, 2, 3]
     assert state["saved"] == [300]
