@@ -1,0 +1,99 @@
+# CI: линт, тесты backend и проверка docker-образа на каждый PR и push в main.
+# Python 3.12 — та же версия, что в backend/Dockerfile; PostgreSQL 16 — целевая
+# версия проекта (docker-compose.dev.yml). conftest сам пересоздаёт anifolder_test
+# на сервисе из DATABASE_URL и гоняет реальные миграции.
+
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    name: ruff
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      # версия зафиксирована: на ней конфиг и код проверены локально
+      - run: pip install ruff==0.17.6
+      - run: ruff check backend/
+
+  backend-tests:
+    name: pytest (Python 3.12, PostgreSQL 16)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: anifolder
+          POSTGRES_PASSWORD: anifolder
+          POSTGRES_DB: anifolder
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U anifolder -d anifolder"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql+asyncpg://anifolder:anifolder@localhost:5432/anifolder
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+      - run: pip install -r backend/requirements.txt
+      - run: python -m pytest -q
+        working-directory: backend
+
+  docker:
+    name: docker build + smoke образа
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: anifolder
+          POSTGRES_PASSWORD: anifolder
+          POSTGRES_DB: anifolder
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U anifolder -d anifolder"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql+asyncpg://anifolder:anifolder@localhost:5432/anifolder
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t anifolder-backend:ci backend/
+      - name: Smoke — миграции и /health из образа
+        run: |
+          docker run --rm --network host -e DATABASE_URL="$DATABASE_URL" \
+            anifolder-backend:ci alembic upgrade head
+          docker run -d --name backend --network host \
+            -e DATABASE_URL="$DATABASE_URL" \
+            -e JWT_SECRET="ci-smoke-secret-0123456789abcdef" \
+            anifolder-backend:ci
+          for i in $(seq 1 30); do
+            if curl -sf http://localhost:8000/health; then
+              echo; echo "smoke OK"
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "backend не поднялся за 30 с"
+          docker logs backend
+          exit 1
