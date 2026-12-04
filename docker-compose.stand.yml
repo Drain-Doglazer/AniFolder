@@ -12,6 +12,13 @@ services:
     # стенд публикует свой на 5433 (!override заменяет порт из dev-файла).
     ports: !override
       - "5433:5432"
+    restart: unless-stopped
+
+  redis:
+    restart: unless-stopped
+
+  ml:
+    restart: unless-stopped
 
   migrate:
     build: ./backend
@@ -25,11 +32,13 @@ services:
 
   backend:
     build: ./backend
+    restart: unless-stopped
     environment:
       DATABASE_URL: postgresql+asyncpg://anifolder:anifolder@postgres:5432/anifolder
       REDIS_URL: redis://redis:6379/0
-      # Секрет только для локального стенда; на общем стенде — свой JWT_SECRET.
-      JWT_SECRET: stand-only-secret-0123456789abcdef-not-for-production
+      # Секрет — из .env рядом с compose-файлами (в git не попадает);
+      # для общего стенда сгенерировать: openssl rand -hex 32
+      JWT_SECRET: ${JWT_SECRET:?задайте JWT_SECRET в .env (openssl rand -hex 32)}
     depends_on:
       postgres:
         condition: service_healthy
@@ -45,6 +54,7 @@ services:
     build:
       context: .
       dockerfile: nginx/Dockerfile
+    restart: unless-stopped
     depends_on:
       backend:
         condition: service_started
